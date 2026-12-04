@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>🪿 Goose on the Loose</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;overflow:hidden;font-family:"Trebuchet MS",Verdana,sans-serif;}
+body{background:#101820;display:grid;place-items:center;}
+
+#game{
+  position:relative;width:100vw;height:100vh;max-width:900px;max-height:720px;
+  overflow:hidden;border-radius:16px;
+  background:linear-gradient(180deg,#bfe9ff 0%,#e6f7ff 38%,#8ed06a 38%,#4e9c34 100%);
+  box-shadow:0 20px 60px rgba(0,0,0,.65);
+  user-select:none;touch-action:manipulation;
+}
+#game.shake{animation:shake .4s;}
+@keyframes shake{
+  0%,100%{transform:translate(0,0)}
+  20%{transform:translate(-12px,5px)}
+  40%{transform:translate(12px,-5px)}
+  60%{transform:translate(-9px,-4px)}
+  80%{transform:translate(9px,4px)}
+}
+
+/* ---------- clouds ---------- */
+.cloud{position:absolute;background:#fff;border-radius:50%;opacity:.85;pointer-events:none;}
+.cloud::before,.cloud::after{content:'';position:absolute;background:#fff;border-radius:50%;}
+.c1{width:70px;height:34px;top:8%;left:8%;animation:drift 40s linear infinite;}
+.c1::before{width:44px;height:44px;top:-20px;left:10px;}
+.c1::after{width:34px;height:34px;top:-14px;left:38px;}
+.c2{width:90px;height:40px;top:18%;left:70%;animation:drift 55s linear infinite reverse;}
+.c2::before{width:54px;height:54px;top:-26px;left:14px;}
+.c2::after{width:40px;height:40px;top:-18px;left:52px;}
+@keyframes drift{from{transform:translateX(-140px)}to{transform:translateX(1000px)}}
+
+/* ---------- HUD ---------- */
+#hud{
+  position:absolute;top:0;left:0;right:0;padding:10px 14px;z-index:20;
+  display:flex;justify-content:space-between;align-items:flex-start;
+  pointer-events:none;font-weight:bold;color:#123;
+  text-shadow:0 2px 0 rgba(255,255,255,.7);
+}
+.pill{
+  background:rgba(255,255,255,.82);border-radius:999px;padding:6px 14px;
+  font-size:16px;box-shadow:0 3px 0 rgba(0,0,0,.15);backdrop-filter:blur(4px);
+}
+#lives{letter-spacing:2px;font-size:18px;}
+#combo{color:#e8590c;}
+#combo.hot{animation:hot .5s infinite alternate;}
+@keyframes hot{from{transform:scale(1)}to{transform:scale(1.18)}}
+
+/* ---------- status banner ---------- */
+#status{
+  position:absolute;top:52px;left:50%;transform:translateX(-50%);z-index:20;
+  padding:7px 22px;border-radius:999px;font-weight:bold;font-size:15px;
+  letter-spacing:1.5px;transition:background .15s,color .15s,transform .15s;
+  box-shadow:0 4px 0 rgba(0,0,0,.18);pointer-events:none;white-space:nowrap;
+}
+#status.chill{background:#37b24d;color:#fff;}
+#status.warn{background:#f59f00;color:#fff;transform:translateX(-50%) scale(1.06);}
+#status.watch{background:#e03131;color:#fff;transform:translateX(-50%) scale(1.12);animation:flash .3s infinite alternate;}
+@keyframes flash{from{opacity:1}to{opacity:.65}}
+
+/* ---------- danger vignette ---------- */
+#danger{
+  position:absolute;inset:0;pointer-events:none;z-index:9;opacity:0;
+  transition:opacity .12s;
+  box-shadow:inset 0 0 90px 30px rgba(224,49,49,.55);
+}
+#game.watch #danger{opacity:1;}
+
+/* ---------- HUMAN ---------- */
+#human{
+  position:absolute;top:4%;left:50%;transform:translateX(-50%);
+  width:120px;height:120px;z-index:6;
+  transition:transform .2s;
+}
+#human::after{
+  content:'';position:absolute;inset:-4px;border-radius:50%;
+  border:5px solid transparent;transition:border-color .15s;
+}
+#human.warn::after{border-color:#f59f00;animation:ringPulse .55s infinite;}
+@keyframes ringPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.12);opacity:.6}}
+
+.head{
+  position:absolute;inset:12px;border-radius:50%;overflow:hidden;
+  background:radial-gradient(circle at 35% 30%,#ffdcb8,#eeb27c);
+  border:3px solid #c98d5c;
+}
+.hair{
+  position:absolute;top:-10px;left:-12%;width:124%;height:46%;
+  background:#4a3222;border-radius:50% 50% 45% 45%;
+}
+.face{position:absolute;inset:0;opacity:0;transition:opacity .18s;}
+#human.watch .face{opacity:1;}
+.eye{
+  position:absolute;top:50%;width:13px;height:13px;border-radius:50%;
+  background:#241608;transition:height .12s;
+}
+#human.watch .eye{height:16px;}
+.eye.l{left:24%;} .eye.r{left:56%;}
+.mouth{
+  position:absolute;top:70%;left:50%;transform:translateX(-50%);
+  width:28px;height:11px;border-radius:0 0 20px 20px;background:#a33b3b;
+}
+.hairback{
+  position:absolute;inset:0;background:#4a3222;opacity:1;
+  transition:opacity .18s;
+}
+#human.warn .hairback{opacity:1;}
+#human.watch .hairback{opacity:0;}
+.alert{
+  position:absolute;top:-26px;left:50%;transform:translateX(-50%);
+  font-size:44px;font-weight:900;color:#f59f00;
+  text-shadow:0 3px 0 #a86800, 0 0 20px rgba(245,159,0,.9);
+  opacity:0;transition:opacity .12s;line-height:1;
+}
+#human.warn .alert{opacity:1;animation:bounceAlert .35s infinite alternate;}
+@keyframes bounceAlert{from{transform:translateX(-50%) translateY(0) scale(1)}to{transform:translateX(-50%) translateY(-8px) scale(1.15)}}
+
+/* ---------- ITEMS ---------- */
+#items{position:absolute;inset:0;z-index:7;}
+.item{
+  position:absolute;transform:translate(-50%,-50%);
+  font-size:40px;line-height:1;cursor:pointer;
+  filter:drop-shadow(0 4px 3px rgba(0,0,0,.28));
+  animation:pop .22s cubic-bezier(.34,1.56,.64,1);
+  transition:transform .1s;
+  will-change:transform;
+}
+.item:active{transform:translate(-50%,-50%) scale(.85);}
+.item.rare{font-size:50px;filter:drop-shadow(0 0 12px #ffd43b) drop-shadow(0 4px 3px rgba(0,0,0,.3));}
+.item.busted{animation:bust .5s forwards;}
+@keyframes pop{from{transform:translate(-50%,-50%) scale(0) rotate(-40deg)}to{transform:translate(-50%,-50%) scale(1) rotate(0)}}
+@keyframes bust{to{transform:translate(-50%,-50%) scale(2) rotate(180deg);opacity:0;}}
+
+/* ---------- GOOSE ---------- */
+#goose{
+  position:absolute;bottom:2%;left:50%;width:170px;height:170px;z-index:8;
+  transform:translateX(-50%);
+  animation:bob 1.6s ease-in-out infinite;
+  transition:transform .12s;
+}
+@keyframes bob{0%,100%{transform:translateX(-50%) translateY(0) rotate(-1deg)}50%{transform:translateX(-50%) translateY(-7px) rotate(1deg)}}
+#goose.honking{animation:honkAnim .3s;}
+@keyframes honkAnim{
+  0%{transform:translateX(-50%) scale(1)}
+  40%{transform:translateX(-50%) scale(1.18) rotate(-6deg)}
+  100%{transform:translateX(-50%) scale(1)}
+}
+#goose.peck{animation:peckAnim .22s;}
+@keyframes peckAnim{50%{transform:translateX(-50%) translateY(14px) rotate(8deg)}}
+
+/* ---------- HONK BUTTON ---------- */
+#honk{
+  position:absolute;bottom:22px;right:22px;z-index:25;
+  width:104px;height:104px;border-radius:50%;border:none;cursor:pointer;
+  background:radial-gradient(circle at 35% 30%,#ff8c42,#e8590c);
+  color:#fff;font-size:22px;font-weight:900;letter-spacing:1px;
+  box-shadow:0 8px 0 #a83c00, 0 12px 24px rgba(0,0,0,.4);
+  transition:transform .08s, box-shadow .08s, filter .2s;
+  font-family:inherit;
+}
+#honk:active{transform:translateY(6px);box-shadow:0 2px 0 #a83c00;}
+#honk.cool{filter:grayscale(.75) brightness(.8);cursor:not-allowed;}
+
+/* ---------- floating text & toast ---------- */
+.floater{
+  position:fixed;pointer-events:none;z-index:999;font-weight:900;
+  font-size:26px;text-shadow:0 3px 0 rgba(0,0,0,.35);
+  animation:floatUp .85s ease-out forwards;
+}
+@keyframes floatUp{
+  from{transform:translate(-50%,-50%) scale(.6);opacity:0}
+  25%{transform:translate(-50%,-70%) scale(1.25);opacity:1}
+  to{transform:translate(-50%,-160%) scale(1);opacity:0}
+}
+#toast{
+  position:absolute;top:36%;left:50%;transform:translate(-50%,-50%) scale(.8);
+  z-index:30;background:rgba(20,10,0,.92);color:#ffd8a8;
+  padding:14px 26px;border-radius:14px;font-weight:bold;font-size:17px;
+  text-align:center;max-width:82%;opacity:0;pointer-events:none;
+  transition:opacity .2s, transform .2s;border:2px solid #ff922b;
+}
+#toast.show{opacity:1;transform:translate(-50%,-50%) scale(1);}
+
+/* ---------- overlay ---------- */
+#overlay{
+  position:absolute;inset:0;z-index:100;display:grid;place-items:center;
+  background:rgba(6,14,20,.82);backdrop-filter:blur(6px);
+  transition:opacity .3s;padding:20px;
+}
+#overlay.hide{opacity:0;pointer-events:none;}
+.panel{
+  background:linear-gradient(180deg,#fffdf5,#ffeccf);
+  border-radius:22px;padding:28px 30px;max-width:430px;text-align:center;
+  box-shadow:0 20px 0 rgba(0,0,0,.25), 0 30px 60px rgba(0,0,0,.5);
+  border:4px solid #fff;
+}
+.panel h1{font-size:30px;color:#1b2b1b;line-height:1.15;margin-bottom:6px;}
+.panel h1 span{font-size:38px;}
+.panel p{color:#4a4034;font-size:15px;line-height:1.55;margin:10px 0;}
+.panel .rules{
+  text-align:left;background:#fff6e0;border-radius:12px;padding:12px 16px;
+  font-size:14px;color:#5a4a34;line-height:1.7;margin:14px 0;
+}
+.panel .rules b{color:#c2410c;}
+#ovBtn{
+  margin-top:8px;padding:15px 40px;border:none;border-radius:999px;cursor:pointer;
+  background:linear-gradient(180deg,#51cf66,#2f9e44);color:#fff;
+  font-size:19px;font-weight:900;letter-spacing:1px;font-family:inherit;
+  box-shadow:0 6px 0 #1e6b2e;transition:transform .08s, box-shadow .08s;
+}
+#ovBtn:active{transform:translateY(4px);box-shadow:0 2px 0 #1e6b2e;}
+.bigscore{font-size:52px;font-weight:900;color:#e8590c;line-height:1;margin:10px 0;}
+</style>
+</head>
+<body>
+<div id="game">
+
+  <div class="cloud c1"></div>
+  <div class="cloud c2"></div>
+
+  <div id="hud">
+    <div class="pill">🦆 <span id="score">0</span></div>
+    <div class="pill" id="combo">x1</div>
+    <div class="pill" id="lives">❤️❤️❤️</div>
+  </div>
+
+  <div id="status" class="chill">STEAL!</div>
+
+  <div id="human" class="chill">
+    <div class="alert">!</div>
+    <div class="head">
+      <div class="hair"></div>
+      <div class="face">
+        <div class="eye l"></div>
+        <div class="eye r"></div>
+        <div class="mouth"></div>
+      </div>
+      <div class="hairback"></div>
+    </div>
+  </div>
+
+  <div id="items"></div>
+  <div id="danger"></div>
+
+  <svg id="goose" viewBox="0 0 120 120" aria-hidden="true">
+    <!-- tail -->
+    <path d="M20 82 L2 70 L16 94 Z" fill="#ffffff" stroke="#d8d8d8" stroke-width="2" stroke-linejoin="round"/>
+    <!-- neck outline -->
+    <path d="M68 78 Q88 48 76 30" stroke="#dedede" stroke-width="23" fill="none" stroke-linecap="round"/>
+    <!-- neck -->
+    <path d="M68 78 Q88 48 76 30" stroke="#ffffff" stroke-width="18" fill="none" stroke-linecap="round"/>
+    <!-- head outline -->
+    <circle cx="76" cy="26" r="16" fill="#dedede"/>
+    <circle cx="76" cy="26" r="14" fill="#ffffff"/>
+    <!-- beak -->
+    <path d="M89 22 L112 27 L89 33 Z" fill="#f79b2e" stroke="#d97e12" stroke-width="2" stroke-linejoin="round"/>
+    <!-- eye -->
+    <circle cx="81" cy="21" r="3.6" fill="#1c1206"/>
+    <circle cx="82.2" cy="19.8" r="1.2" fill="#fff"/>
+    <!-- body -->
+    <ellipse cx="46" cy="86" rx="36" ry="24" fill="#ffffff" stroke="#d8d8d8" stroke-width="2"/>
+    <!-- wing -->
+    <path d="M30 78 Q48 68 66 82 Q48 96 30 84 Z" fill="#f2f2f2" stroke="#dcdcdc" stroke-width="2"/>
+    <!-- feet -->
+    <path d="M38 108 l-9 6 M38 108 l0 8 M38 108 l9 6" stroke="#f79b2e" stroke-width="4" stroke-linecap="round"/>
+    <path d="M58 108 l-9 6 M58 108 l0 8 M58 108 l9 6" stroke="#f79b2e" stroke-width="4" stroke-linecap="round"/>
+  </svg>
+
+  <button id="honk">HONK</button>
+  <div id="toast"></div>
+
+  <div id="overlay">
+    <div class="panel">
+      <h1><span>🪿</span><br>GOOSE ON THE LOOSE</h1>
+      <p>You are a goose. There is a picnic. Do the math.</p>
+      <div class="rules">
+        🍞 <b>Tap snacks</b> to steal them while the human is turned away.<br>
+        👀 <b>When he turns around — FREEZE.</b> Tapping anything = caught.<br>
+        🔥 Steal without missing to build your <b>combo</b>.<br>
+        📢 <b>HONK</b> for free points, but it makes him turn around.
+      </div>
+      <p style="font-size:13px;opacity:.7">3 lives. Zero regrets.</p>
+      <button id="ovBtn">START HONKING</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(() => {
+"use strict";
+
+/* ================= helpers ================= */
+const $ = id => document.getElementById(id);
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+const gameEl   = $('game');
+const itemsEl  = $('items');
+const humanEl  = $('human');
+const gooseEl  = $('goose');
+const scoreEl  = $('score');
+const livesEl  = $('lives');
+const comboEl  = $('combo');
+const statusEl = $('status');
+const toastEl  = $('toast');
+const honkBtn  = $('honk');
+const overlay  = $('overlay');
+const ovBtn    = $('ovBtn');
+
+/* ================= audio ================= */
+let actx = null;
+function audio() {
+  if (!actx) {
+    try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
+  }
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function tone(freqStart, freqEnd, dur, type, vol, filterFreq, q) {
+  const a = audio(); if (!a) return;
+  const t = a.currentTime;
+  const o = a.createOscillator();
+  const g = a.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freqStart, t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), t + dur);
+  let node = o;
+  if (filterFreq) {
+    const f = a.createBiquadFilter();
+    f.type = 'bandpass'; f.frequency.value = filterFreq; f.Q.value = q || 4;
+    o.connect(f); node = f;
+  }
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  node.connect(g); g.connect(a.destination);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+const sfx = {
+  honk:  () => tone(340, 150, 0.30, 'sawtooth', 0.30, 850, 5),
+  steal: () => tone(620, 950, 0.13, 'triangle', 0.18),
+  rare:  () => tone(880, 1500, 0.18, 'triangle', 0.22),
+  caught:() => tone(240, 55, 0.55, 'square', 0.22),
+  over:  () => { tone(300, 60, 0.8, 'sawtooth', 0.22); setTimeout(() => tone(200, 40, 0.9, 'sawtooth', 0.2), 220); }
+};
+
+/* ================= game state ================= */
+const EMOJI = ['🍞','🥪','🍎','🧦','📱','🔑','🍩','🌭','🧃','🍕','🎩','👓','🥕','🍪','🧀','🍌','🥨','🍇'];
+const CAUGHT_MSGS = [
+  "The human saw you. The human is DONE.",
+  "Caught red-handed. Well… orange-beaked.",
+  "You have been witnessed. This is bad.",
+  "He screamed. You honked. Nobody won.",
+  "Busted. He's calling the goose police.",
+  "That was the worst stealth I've ever seen.",
+  "You were standing in the open. Honking.",
+  "He made eye contact. It was awkward."
+];
+
+let S = null;
+let running = false;   // main loop switch
+let paused = false;    // brief pause after being caught
+
+function newState() {
+  return {
+    score: 0,
+    lives: 3,
+    combo: 1,
+    best: (() => { try { return +localStorage.getItem('gooseBest') || 0; } catch (e) { return 0; } })(),
+    phase: 'chill',
+    phaseTimer: 2.4,
+    spawnTimer: 0.5,
+    honkCd: 0,
+    stolen: 0,
+    items: []
+  };
+}
+
+/* ================= HUD ================= */
+function updateHUD() {
+  scoreEl.textContent = S.score;
+  comboEl.textContent = 'x' + S.combo;
+  comboEl.classList.toggle('hot', S.combo >= 4);
+  livesEl.textContent = '❤️'.repeat(Math.max(0, S.lives)) + '🖤'.repeat(Math.max(0, 3 - S.lives));
+}
+
+/* ================= phases ================= */
+function setPhase(p) {
+  S.phase = p;
+  const d = Math.min(1, S.score / 150);   // difficulty 0..1
+
+  if (p === 'chill') {
+    S.phaseTimer = Math.max(0.8, rand(2.0, 3.0) - d * 1.2);
+    humanEl.className = 'chill';
+    gameEl.classList.remove('watch');
+    statusEl.className = 'chill';
+    statusEl.textContent = 'STEAL!';
+  } else if (p === 'warn') {
+    S.phaseTimer = Math.max(0.45, 0.95 - d * 0.32);
+    humanEl.className = 'warn';
+    gameEl.classList.remove('watch');
+    statusEl.className = 'warn';
+    statusEl.textContent = 'HE IS TURNING…';
+  } else {
+    S.phaseTimer = Math.max(0.75, rand(1.2, 1.9) - d * 0.55);
+    humanEl.className = 'watch';
+    gameEl.classList.add('watch');
+    statusEl.className = 'watch';
+    statusEl.textContent = 'FREEZE!';
+  }
+}
+
+/* ================= items ================= */
+function spawnItem() {
+  const el = document.createElement('div');
+  el.className = 'item';
+  const rare = Math.random() < 0.15;
+  el.textContent = pick(EMOJI);
+  if (rare) el.classList.add('rare');
+  el.style.left = rand(9, 88) + '%';
+  el.style.top  = rand(47, 84) + '%';
+
+  const item = { el, life: rand(3.4, 4.6), value: rare ? 3 : 1 };
+  el._item = item;
+  itemsEl.appendChild(el);
+  S.items.push(item);
+}
+
+function removeItem(item) {
+  const i = S.items.indexOf(item);
+  if (i >= 0) S.items.splice(i, 1);
+  if (item.el.parentNode) item.el.remove();
+}
+
+function clearItems() {
+  S.items.forEach(it => it.el.remove());
+  S.items.length = 0;
+}
+
+/* ================= effects ================= */
+function floater(text, x, y, color) {
+  const d = document.createElement('div');
+  d.className = 'floater';
+  d.textContent = text;
+  d.style.left = x + 'px';
+  d.style.top = y + 'px';
+  d.style.color = color || '#fff';
+  document.body.appendChild(d);
+  setTimeout(() => d.remove(), 900);
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800);
+}
+
+/* ================= actions ================= */
+function onItemTap(e, item) {
+  if (paused) return;
+
+  if (S.phase === 'watch') {
+    caught(item, e.clientX, e.clientY);
+    return;
+  }
+
+  const pts = item.value * S.combo;
+  S.score += pts;
+  S.stolen++;
+  S.combo = Math.min(10, S.combo + 1);
+
+  floater('+' + pts, e.clientX, e.clientY, item.value > 1 ? '#ffd43b' : '#ffffff');
+  if (item.value > 1) sfx.rare(); else sfx.steal();
+
+  gooseEl.classList.add('peck');
+  setTimeout(() => gooseEl.classList.remove('peck'), 220);
+
+  item.el.classList.add('busted');
+  setTimeout(() => removeItem(item), 120);
+
+  updateHUD();
+}
+
+function caught(item, x, y) {
+  paused = true;
+  S.lives--;
+  S.combo = 1;
+  sfx.caught();
+
+  if (item) item.el.classList.add('busted');
+  gameEl.classList.add('shake');
+  setTimeout(() => gameEl.classList.remove('shake'), 420);
+
+  floater('CAUGHT!', x, y, '#ff6b6b');
+  showToast(pick(CAUGHT_MSGS));
+  updateHUD();
+
+  setTimeout(() => {
+    if (S.lives <= 0) { gameOver(); return; }
+    paused = false;
+    setPhase('chill');
+  }, 1100);
+}
+
+function doHonk(e) {
+  if (paused || S.honkCd > 0) return;
+  S.honkCd = 1.2;
+  honkBtn.classList.add('cool');
+
+  S.score += 3;
+  updateHUD();
+  sfx.honk();
+
+  gooseEl.classList.add('honking');
+  setTimeout(() => gooseEl.classList.remove('honking'), 300);
+
+  const r = honkBtn.getBoundingClientRect();
+  floater('HONK +3', r.left + r.width / 2, r.top, '#ffe066');
+
+  // Honking forces the human to react
+  if (S.phase === 'chill' || S.phase === 'watch') setPhase('warn');
+  else S.phaseTimer = Math.min(S.phaseTimer, 0.15);
+}
+
+/* ================= main loop ================= */
+let lastT = performance.now();
+
+function update(dt) {
+  // honk cooldown
+  if (S.honkCd > 0) {
+    S.honkCd -= dt;
+    if (S.honkCd <= 0) honkBtn.classList.remove('cool');
+  }
+
+  // phase progression
+  S.phaseTimer -= dt;
+  if (S.phaseTimer <= 0) {
+    if (S.phase === 'chill') setPhase('warn');
+    else if (S.phase === 'warn') setPhase('watch');
+    else setPhase('chill');
+  }
+
+  // spawning
+  S.spawnTimer -= dt;
+  if (S.spawnTimer <= 0) {
+    S.spawnTimer = rand(0.45, 0.8);
+    if (S.items.length < 7) spawnItem();
+  }
+
+  // item lifetimes
+  for (let i = S.items.length - 1; i >= 0; i--) {
+    const it = S.items[i];
+    it.life -= dt;
+    if (it.life <= 0) {
+      removeItem(it);
+    } else if (it.life < 0.7) {
+      it.el.style.opacity = Math.max(0, it.life / 0.7);
+    }
+  }
+}
+
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastT) / 1000);
+  lastT = now;
+  if (running && !paused) update(dt);
+  requestAnimationFrame(loop);
+}
+
+/* ================= game flow ================= */
+function startGame() {
+  S = newState();
+  clearItems();
+  paused = false;
+  running = true;
+  honkBtn.classList.remove('cool');
+
+  itemsEl.querySelectorAll('.item').forEach(n => n.remove());
+
+  overlay.classList.add('hide');
+  updateHUD();
+  setPhase('chill');
+
+  toastEl.classList.remove('show');
+  audio(); // unlock audio on user gesture
+}
+
+function gameOver() {
+  running = false;
+  paused = false;
+  sfx.over();
+
+  if (S.score > S.best) {
+    S.best = S.score;
+    try { localStorage.setItem('gooseBest', S.best); } catch (e) {}
+  }
+
+  const rank =
+    S.score >= 200 ? "🏆 LEGENDARY MENACE" :
+    S.score >= 120 ? "🥇 PROFESSIONAL CRIMINAL" :
+    S.score >= 60  ? "🥈 PROMISING THIEF" :
+    S.score >= 25  ? "🥉 AMATEUR SNACK GREMLIN" :
+                     "🪶 DISAPPOINTING BIRD";
+
+  overlay.querySelector('.panel').innerHTML = `
+    <h1><span>🪿</span><br>THE GOOSE HAS FALLEN</h1>
+    <div class="bigscore">${S.score}</div>
+    <p><b>${rank}</b></p>
+    <p style="font-size:14px;opacity:.8">
+      Snacks stolen: <b>${S.stolen}</b><br>
+      Personal best: <b>${S.best}</b>
+    </p>
+    <p style="font-size:13px;opacity:.65;font-style:italic">
+      ${pick([
+        "The picnic remains tragically intact.",
+        "You will be remembered as a bird who tried.",
+        "The human has filed a formal complaint.",
+        "Somewhere, a breadcrumb mourns you."
+      ])}
+    </p>
+    <button id="ovBtn">HONK AGAIN</button>
+  `;
+  overlay.classList.remove('hide');
+  overlay.querySelector('#ovBtn').addEventListener('click', startGame);
+}
+
+/* ================= input ================= */
+itemsEl.addEventListener('pointerdown', e => {
+  const el = e.target.closest('.item');
+  if (!el || !el._item) return;
+  e.preventDefault();
+  onItemTap(e, el._item);
+});
+
+honkBtn.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  doHonk(e);
+});
+
+// keyboard: space = honk
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space' && running) {
+    e.preventDefault();
+    const r = honkBtn.getBoundingClientRect();
+    doHonk({ clientX: r.left + r.width / 2, clientY: r.top });
+  }
+});
+
+ovBtn.addEventListener('click', startGame);
+
+/* ================= boot ================= */
+S = newState();
+updateHUD();
+requestAnimationFrame(loop);
+
+})();
+</script>
+</body>
+</html>

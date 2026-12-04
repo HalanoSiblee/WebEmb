@@ -1,0 +1,187 @@
+{
+  "format": "utf8dia",
+  "version": 1,
+  "encoding": "UTF-8",
+  "grid": {
+    "columns": 100,
+    "rows": 40,
+    "charset": "unicode",
+    "colorMode": false
+  },
+  "layers": [
+    {
+      "id": "layer-mx8tchnd-3",
+      "name": "Layer 1",
+      "visible": true,
+      "locked": false,
+      "objects": [
+        {
+          "type": "rect",
+          "x": 0,
+          "y": 0,
+          "w": 25,
+          "h": 5,
+          "reverseX": false,
+          "reverseY": false,
+          "color": "#dce5f2",
+          "fillPattern": "10",
+          "title": "ELF",
+          "titlePosition": "top-center",
+          "id": "obj-mx8teh9j-4"
+        }
+      ]
+    },
+    {
+      "id": "layer-mx8tg7y3-6",
+      "name": "Duplicate object",
+      "visible": true,
+      "locked": false,
+      "objects": [
+        {
+          "type": "rect",
+          "x": 0,
+          "y": 4,
+          "w": 25,
+          "h": 10,
+          "reverseX": false,
+          "reverseY": false,
+          "color": "#dce5f2",
+          "fillPattern": "101",
+          "title": "ROMFS",
+          "titlePosition": "top-center",
+          "id": "obj-mx8tg7y3-5"
+        }
+      ]
+    },
+    {
+      "id": "layer-mx8tgxdo-8",
+      "name": "Duplicate object",
+      "visible": true,
+      "locked": false,
+      "objects": [
+        {
+          "type": "rect",
+          "x": 0,
+          "y": 13,
+          "w": 25,
+          "h": 3,
+          "reverseX": false,
+          "reverseY": false,
+          "color": "#dce5f2",
+          "fillPattern": "METADATA",
+          "title": "META",
+          "titlePosition": "top-center",
+          "id": "obj-mx8tgxdo-7"
+        }
+      ]
+    },
+    {
+      "id": "layer-mx8tiphv-9",
+      "name": "Layer 4",
+      "visible": true,
+      "locked": false,
+      "objects": [
+        {
+          "type": "line",
+          "x": 26,
+          "y": 2,
+          "w": 10,
+          "h": 1,
+          "reverseX": false,
+          "reverseY": false,
+          "color": "#dce5f2",
+          "headType": "none",
+          "headChar": "",
+          "tailType": "triangle",
+          "tailChar": "",
+          "id": "obj-mx8tisyc-a"
+        },
+        {
+          "type": "line",
+          "x": 26,
+          "y": 9,
+          "w": 10,
+          "h": 1,
+          "reverseX": false,
+          "reverseY": false,
+          "color": "#dce5f2",
+          "headType": "none",
+          "headChar": "",
+          "tailType": "triangle",
+          "tailChar": "",
+          "id": "obj-mx8tkcsy-d"
+        },
+        {
+          "type": "line",
+          "x": 26,
+          "y": 14,
+          "w": 10,
+          "h": 1,
+          "reverseX": false,
+          "reverseY": false,
+          "color": "#dce5f2",
+          "headType": "none",
+          "headChar": "",
+          "tailType": "triangle",
+          "tailChar": "",
+          "id": "obj-mx8tlfrr-e"
+        },
+        {
+          "type": "text",
+          "x": 37,
+          "y": 2,
+          "text": "WebEmb Runtime",
+          "color": "#dce5f2",
+          "id": "obj-mx8tm1vv-f"
+        },
+        {
+          "type": "text",
+          "x": 37,
+          "y": 9,
+          "text": "./index.html\n./js/framework.js\n./assets/image.webp\n",
+          "color": "#dce5f2",
+          "id": "obj-mx8tmd5w-g"
+        },
+        {
+          "type": "text",
+          "x": 37,
+          "y": 14,
+          "text": "SVG DATA\nAuthor\nCompany\nVersion\nURL",
+          "color": "#dce5f2",
+          "id": "obj-mx8tmfng-h"
+        },
+        {
+          "type": "rect",
+          "x": 60,
+          "y": 1,
+          "w": 15,
+          "h": 10,
+          "reverseX": true,
+          "reverseY": false,
+          "color": "#dce5f2",
+          "fillPattern": "01",
+          "title": "WEBKIT",
+          "titlePosition": "top-center",
+          "id": "obj-mx8trbkk-j"
+        },
+        {
+          "type": "line",
+          "x": 52,
+          "y": 2,
+          "w": 7,
+          "h": 1,
+          "reverseX": true,
+          "reverseY": false,
+          "color": "#dce5f2",
+          "headType": "triangle",
+          "headChar": "",
+          "tailType": "triangle",
+          "tailChar": "",
+          "id": "obj-mx8tt3mb-k"
+        }
+      ]
+    }
+  ],
+  "activeLayerId": "layer-mx8tiphv-9",
+  "selectedId": null
+}

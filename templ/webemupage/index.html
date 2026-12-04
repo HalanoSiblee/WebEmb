@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WebEmb</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      background-color: #000000;
+      color: #ffffff;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: grid;
+      place-items: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+
+    .bg-image {
+      position: fixed;
+      inset: 0;
+      background-image: url("./bg.webp");
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      opacity: 0.25;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* 2. WebGL shader canvas */
+    #gl-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    /* 3. Matrix + cyber vector 2D overlay */
+    #fx-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    /* Foreground content */
+    .content {
+      position: relative;
+      z-index: 3;
+      text-align: center;
+      padding: 2rem;
+      text-shadow: 0 0 26px rgba(255, 196, 54, 0.32), 0 0 42px rgba(168, 85, 247, 0.22);
+    }
+
+    h1 {
+      font-size: clamp(2.2rem, 6vw, 4.2rem);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-image"></div>
+  <canvas id="gl-canvas"></canvas>
+  <canvas id="fx-canvas"></canvas>
+
+  <main class="content">
+    <h1>WebEmb</h1>
+  </main>
+
+  <script>
+    (() => {
+      // Cap DPR at 2 so high-DPI screens don't tank GPU/fill-rate budgets
+      const MAX_DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+      // =========================================================
+      // PART A: WebGL Fragment Shader (Golden + Purple Cyber Grid)
+      // =========================================================
+      const glCanvas = document.getElementById("gl-canvas");
+      const gl = glCanvas.getContext("webgl", {
+        alpha: true,
+        antialias: false,
+        powerPreference: "high-performance",
+        preserveDrawingBuffer: false
+      });
+
+      let setUniforms = null;
+
+      if (gl) {
+        const vsSource = `
+          attribute vec2 a_pos;
+          void main() {
+            gl_Position = vec4(a_pos, 0.0, 1.0);
+          }
+        `;
+
+        // Lightweight procedural cyber grid + subtle scan & OLED vignette
+        const fsSource = `
+          precision mediump float;
+          uniform vec2 u_res;
+          uniform float u_time;
+
+          void main() {
+            vec2 uv = gl_FragCoord.xy / u_res;
+            vec2 p = (gl_FragCoord.xy - 0.5 * u_res) / min(u_res.x, u_res.y);
+
+            // Perspective-like cyber grid lines
+            vec2 gridUV = p * 8.0;
+            gridUV.y += u_time * 0.35;
+            vec2 cell = abs(fract(gridUV - 0.5) - 0.5) / fwidth(gridUV);
+            float line = 1.0 - min(min(cell.x, cell.y), 1.0);
+
+            // Subtle horizontal scan wave
+            float scan = 0.5 + 0.5 * sin(uv.y * 180.0 - u_time * 4.0);
+
+            // Keep center clean and edges true OLED black
+            float dist = length(p);
+            float mask = smoothstep(0.18, 1.05, dist) * (1.0 - smoothstep(1.1, 1.65, dist));
+
+            // Blend between rich gold and vibrant purple
+            vec3 gold = vec3(1.0, 0.78, 0.22);
+            vec3 purple = vec3(0.68, 0.28, 1.0);
+            vec3 cyberColor = mix(gold, purple, 0.5 + 0.5 * sin(u_time * 0.6 + p.x * 1.6));
+            float alpha = line * mask * (0.15 + 0.05 * scan);
+
+            gl_FragColor = vec4(cyberColor * alpha, alpha);
+          }
+        `;
+
+        const hasDerivatives = Boolean(gl.getExtension("OES_standard_derivatives"));
+        const finalFs = hasDerivatives
+          ? `#extension GL_OES_standard_derivatives : enable\n${fsSource}`
+          : fsSource.replace(
+              "vec2 cell = abs(fract(gridUV - 0.5) - 0.5) / fwidth(gridUV);",
+              "vec2 cell = 1.0 - smoothstep(0.0, 0.04, abs(fract(gridUV - 0.5) - 0.5)); float lineTmp = max(cell.x, cell.y);"
+            ).replace(
+              "float line = 1.0 - min(min(cell.x, cell.y), 1.0);",
+              "float line = lineTmp;"
+            );
+
+        function compile(type, src) {
+          const shader = gl.createShader(type);
+          gl.shaderSource(shader, src);
+          gl.compileShader(shader);
+          return shader;
+        }
+
+        const vs = compile(gl.VERTEX_SHADER, vsSource);
+        const fs = compile(gl.FRAGMENT_SHADER, finalFs);
+        const prog = gl.createProgram();
+        gl.attachShader(prog, vs);
+        gl.attachShader(prog, fs);
+        gl.linkProgram(prog);
+
+        if (gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+          gl.useProgram(prog);
+          const buf = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+          gl.bufferData(
+            gl.ARRAY_BUFFER,
+            new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+            gl.STATIC_DRAW
+          );
+          const loc = gl.getAttribLocation(prog, "a_pos");
+          gl.enableVertexAttribArray(loc);
+          gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+          const uRes = gl.getUniformLocation(prog, "u_res");
+          const uTime = gl.getUniformLocation(prog, "u_time");
+
+          setUniforms = (w, h, t) => {
+            gl.viewport(0, 0, w, h);
+            gl.uniform2f(uRes, w, h);
+            gl.uniform1f(uTime, t);
+            gl.drawArrays(gl.TRIANGLES, 0, 6);
+          };
+        }
+      }
+
+      // =========================================================
+      // PART B: 2D Canvas Matrix Rain + Cyber Vectors (Gold & Purple)
+      // =========================================================
+      const fxCanvas = document.getElementById("fx-canvas");
+      const ctx = fxCanvas.getContext("2d", { alpha: true });
+
+      const GLYPHS = "01アイウエオカキクケコサシスセソタチツテトナニヌネノ<>[]{}/\\|+-*#";
+      const FONT_SIZE = 16;
+
+      let width = 0;
+      let height = 0;
+      let columns = 0;
+      let drops = [];
+      let speeds = [];
+      let isPurpleCol = [];
+      let nodes = [];
+
+      function initScene() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+
+        glCanvas.width = Math.floor(width * MAX_DPR);
+        glCanvas.height = Math.floor(height * MAX_DPR);
+
+        fxCanvas.width = Math.floor(width * MAX_DPR);
+        fxCanvas.height = Math.floor(height * MAX_DPR);
+        ctx.setTransform(MAX_DPR, 0, 0, MAX_DPR, 0, 0);
+
+        columns = Math.max(1, Math.floor(width / FONT_SIZE));
+        drops = new Float32Array(columns);
+        speeds = new Float32Array(columns);
+        isPurpleCol = new Uint8Array(columns);
+
+        for (let i = 0; i < columns; i++) {
+          drops[i] = Math.random() * (height / FONT_SIZE);
+          speeds[i] = 6 + Math.random() * 14; // rows per second
+          isPurpleCol[i] = Math.random() < 0.45 ? 1 : 0; // ~55% gold, ~45% purple
+        }
+
+        const nodeCount = Math.min(28, Math.max(12, Math.floor((width * height) / 45000)));
+        nodes = Array.from({ length: nodeCount }, (_, idx) => ({
+          x: Math.random() * width,
+          y: Math.random() * height,
+          vx: (Math.random() - 0.5) * 38,
+          vy: (Math.random() - 0.5) * 38,
+          r: 1.5 + Math.random() * 2,
+          purple: idx % 2 === 1
+        }));
+      }
+
+      function drawMatrix(dt) {
+        ctx.font = `${FONT_SIZE}px monospace`;
+        ctx.textAlign = "center";
+
+        for (let i = 0; i < columns; i++) {
+          const x = i * FONT_SIZE + FONT_SIZE * 0.5;
+          const y = drops[i] * FONT_SIZE;
+          const purple = isPurpleCol[i] === 1;
+
+          if (y > 0 && y < height + FONT_SIZE) {
+            const char = GLYPHS[(Math.random() * GLYPHS.length) | 0];
+            // Bright gold or soft violet-white lead glyph + colored trail
+            ctx.fillStyle = purple
+              ? "rgba(233, 213, 255, 0.88)"
+              : "rgba(255, 232, 163, 0.9)";
+            ctx.fillText(char, x, y);
+
+            if (drops[i] > 1) {
+              const trailChar = GLYPHS[(Math.random() * GLYPHS.length) | 0];
+              ctx.fillStyle = purple
+                ? "rgba(168, 85, 247, 0.24)"
+                : "rgba(250, 192, 48, 0.24)";
+              ctx.fillText(trailChar, x, y - FONT_SIZE);
+            }
+          }
+
+          drops[i] += speeds[i] * dt;
+          if (drops[i] * FONT_SIZE > height && Math.random() > 0.975) {
+            drops[i] = -Math.random() * 10;
+            isPurpleCol[i] = Math.random() < 0.45 ? 1 : 0;
+          }
+        }
+      }
+
+      function drawCyberVectors(dt) {
+        const linkDist = 145;
+        const linkDistSq = linkDist * linkDist;
+
+        for (let i = 0; i < nodes.length; i++) {
+          const n = nodes[i];
+          n.x += n.vx * dt;
+          n.y += n.vy * dt;
+
+          if (n.x < 0 || n.x > width) n.vx *= -1;
+          if (n.y < 0 || n.y > height) n.vy *= -1;
+
+          for (let j = i + 1; j < nodes.length; j++) {
+            const m = nodes[j];
+            const dx = n.x - m.x;
+            const dy = n.y - m.y;
+            const dSq = dx * dx + dy * dy;
+
+            if (dSq < linkDistSq) {
+              const alpha = (1 - Math.sqrt(dSq) / linkDist) * 0.36;
+              const usePurple = (i + j) % 2 === 1;
+              ctx.strokeStyle = usePurple
+                ? `rgba(179, 102, 255, ${alpha.toFixed(3)})`
+                : `rgba(255, 200, 64, ${alpha.toFixed(3)})`;
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.moveTo(n.x, n.y);
+              ctx.lineTo(m.x, m.y);
+              ctx.stroke();
+            }
+          }
+
+          ctx.fillStyle = n.purple
+            ? "rgba(192, 132, 252, 0.8)"
+            : "rgba(255, 212, 85, 0.85)";
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (i % 5 === 0) {
+            ctx.strokeStyle = n.purple
+              ? "rgba(179, 102, 255, 0.38)"
+              : "rgba(255, 200, 64, 0.38)";
+            ctx.lineWidth = 1;
+            ctx.strokeRect(n.x - 6, n.y - 6, 12, 12);
+          }
+        }
+      }
+
+      initScene();
+      window.addEventListener("resize", initScene, { passive: true });
+
+      let lastTime = performance.now();
+      const startTime = lastTime;
+
+      function loop(now) {
+        const dt = Math.min((now - lastTime) / 1000, 0.05);
+        const elapsed = (now - startTime) / 1000;
+        lastTime = now;
+
+        ctx.clearRect(0, 0, width, height);
+
+        if (setUniforms) {
+          gl.clearColor(0, 0, 0, 0);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+          setUniforms(glCanvas.width, glCanvas.height, elapsed);
+        }
+
+        drawCyberVectors(dt);
+        drawMatrix(dt);
+
+        requestAnimationFrame(loop);
+      }
+
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
