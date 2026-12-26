@@ -6,7 +6,7 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
-#include <webkit/webkit.h>
+#include <webkit2/webkit2.h>
 
 #include <cstdio>
 #include <cstring>
@@ -150,8 +150,9 @@ void activate(GtkApplication* gapp, gpointer user) {
     WebKitSettings* settings = webkit_web_view_get_settings(WEBKIT_WEB_VIEW(view));
     webkit_settings_set_enable_developer_extras(settings, (app->meta.flags & FLAG_DEVTOOLS) != 0);
 
-    gtk_window_set_child(GTK_WINDOW(win), view);
+    gtk_container_add(GTK_CONTAINER(win), view);
     webkit_web_view_load_uri(WEBKIT_WEB_VIEW(view), "webemb://app/index.html");
+    gtk_widget_show_all(win);
     gtk_window_present(GTK_WINDOW(win));
 }
 

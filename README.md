@@ -27,14 +27,15 @@ Here what the bundler exactly does before compilation
 ```
 
 This early adoption of the project it produce tiny binray with embedded web directory into romfs \
-Later version the project will swap from webkitgtk-6.0 to wpewebkit 
+Later version the project will swap from ~~webkitgtk-6.0~~ to wpewebkit 
 
 ## Build
 
 you need
 
-- webkitgtk-6.0 
-- gtk4
+~~- webkitgtk-6.0~~
+~~- gtk4~~
+- webkit2gtk-4.1
 - pkgconf
 - clang or gcc
 - c++20

@@ -1,3 +1,4 @@
+// webemb-bundler: builds [runtime ELF][ROMFS][META] into one executable.
 #include "format.hpp"
 
 #include <sys/stat.h>
@@ -188,8 +189,8 @@ struct TempDir {
 };
 
 static fs::path build_runtime(const TempDir& tmp, bool static_libs) {
-    if (std::system("pkg-config --exists gtk4 webkitgtk-6.0") != 0)
-        throw std::runtime_error("pkg-config cannot find gtk4 / webkitgtk-6.0 (install webkitgtk-6.0 and its headers)");
+    if (std::system("pkg-config --exists gtk+-3.0 webkit2gtk-4.1") != 0)
+        throw std::runtime_error("pkg-config cannot find gtk+-3.0 / webkit2gtk-4.1 (install the webkit2gtk-4.1 development package)");
     write_text(tmp.path / "format.hpp", kFormatHpp);
     write_text(tmp.path / "runtime.cpp", kRuntimeCpp);
     const char* env = std::getenv("CXX");
@@ -199,7 +200,7 @@ static fs::path build_runtime(const TempDir& tmp, bool static_libs) {
                       " -Wl,--gc-sections,--as-needed" +
                       std::string(static_libs ? " -static-libstdc++ -static-libgcc" : "") +
                       " -s -o '" + bin.string() + "' '" +
-                      (tmp.path / "runtime.cpp").string() + "' $(pkg-config --cflags --libs gtk4 webkitgtk-6.0)";
+                      (tmp.path / "runtime.cpp").string() + "' $(pkg-config --cflags --libs gtk+-3.0 webkit2gtk-4.1)";
     std::cout << "Compiling runtime (-O3 -flto)...\n" << std::flush;
     if (std::system(cmd.c_str()) != 0) throw std::runtime_error("runtime compilation failed");
     return bin;
@@ -298,6 +299,7 @@ static void usage() {
         "'--devtools' (true) or '--devtools false'.\n";
 }
 
+// ---------- main ----------
 int main(int argc, char** argv) try {
     std::vector<std::pair<std::string, std::string>> cli;
     std::string config;
